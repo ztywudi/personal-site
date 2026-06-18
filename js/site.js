@@ -1,4 +1,4 @@
-/* ===== site.js — 个人网站核心逻辑（JSON 数据版） ===== */
+/* ===== site.js — 个人网站核心逻辑（JSON 数据 + GitHub 保存） ===== */
 
 /* ---------- 全局状态 ---------- */
 const ADMIN_PWD = "admin123";          // 后台登录密码（可自行修改）
@@ -38,9 +38,66 @@ function getData() {
 }
 
 function saveData(data) {
-  // 新版：数据保存在 JSON 文件里，这里只更新缓存
   siteData = data;
-  // 注意：实际保存到 GitHub 需要在后台管理界面操作
+}
+
+/* ---------- GitHub API 操作 ---------- */
+
+/* 获取文件的 SHA（更新文件需要） */
+async function getFileSha(token, filePath) {
+  const url = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/${filePath}?ref=${GITHUB_BRANCH}`;
+  const res = await fetch(url, {
+    headers: { 'Authorization': `token ${token}` }
+  });
+  if (!res.ok) throw new Error(`获取文件失败: ${res.statusText}`);
+  const data = await res.json();
+  return data.sha;
+}
+
+/* 保存 JSON 文件到 GitHub */
+async function saveToGitHub(token) {
+  const files = [
+    { path: 'data/tools.json',    data: siteData.tools    },
+    { path: 'data/scripts.json',  data: siteData.scripts  },
+    { path: 'data/posts.json',    data: siteData.posts    },
+    { path: 'data/projects.json', data: siteData.projects }
+  ];
+
+  const results = [];
+  for (const file of files) {
+    try {
+      const content = btoa(unescape(encodeURIComponent(JSON.stringify(file.data, null, 2))));
+      const sha = await getFileSha(token, file.path).catch(() => null);
+
+      const body = {
+        message: `更新 ${file.path}`,
+        content: content,
+        branch: GITHUB_BRANCH
+      };
+      if (sha) body.sha = sha;
+
+      const url = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/${file.path}`;
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `token ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(body)
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || res.statusText);
+      }
+
+      results.push(`✅ ${file.path}`);
+    } catch (err) {
+      results.push(`❌ ${file.path}: ${err.message}`);
+    }
+  }
+
+  return results;
 }
 
 /* ---------- 简易路由 ---------- */
@@ -386,9 +443,12 @@ function submitComment(postId) {
 
   post.comments.push({ name, body, time });
   
-  /* 注意：评论是临时的，刷新后会丢失 */
-  /* 要实现永久保存，需要后台管理界面提交到 GitHub */
-  alert('评论已提交（临时保存，刷新后丢失）。\n要实现永久保存，请在后台管理界面更新文章。');
+  /* 提示：评论需要保存到 GitHub */
+  if (sessionStorage.getItem("adminLoggedIn")) {
+    alert('评论已添加！\n\n请点击"保存到 GitHub"按钮，将评论永久保存。');
+  } else {
+    alert('评论已添加（临时保存）。\n\n要实现永久保存，请在后台管理界面更新文章。');
+  }
   
   document.getElementById("comment-body").value = "";
   renderComments(postId);
@@ -407,6 +467,19 @@ function renderAdmin(container) {
       <button class="btn btn-outline" onclick="adminLogout()">退出登录</button>
     </div>
 
+    <div class="comment-form" style="margin-bottom:24px">
+      <h3 style="font-size:1rem;font-weight:700;margin-bottom:12px">💾 保存到 GitHub</h3>
+      <div class="form-group">
+        <label>GitHub Token（需要 repo 权限）</label>
+        <input type="password" id="github-token" placeholder="ghp_xxxxxxxxxxxx" style="width:100%">
+        <small style="color:var(--text-secondary);font-size:0.8rem">
+          获取 Token：GitHub → Settings → Developer settings → Personal access tokens → Generate new token
+        </small>
+      </div>
+      <button class="btn btn-primary" onclick="saveToGitHubClick()">🚀 保存到 GitHub</button>
+      <div id="save-result" style="margin-top:12px;font-size:0.9rem"></div>
+    </div>
+
     <div class="admin-tabs">
       <button class="admin-tab active" data-tab="tab-tools"   onclick="switchAdminTab(this,'tab-tools')">🛠 工具管理</button>
       <button class="admin-tab"        data-tab="tab-scripts" onclick="switchAdminTab(this,'tab-scripts')">📦 脚本管理</button>
@@ -423,6 +496,28 @@ function renderAdmin(container) {
   renderAdminScripts();
   renderAdminPosts();
   renderAdminProjects();
+}
+
+async function saveToGitHubClick() {
+  const token = document.getElementById("github-token").value.trim();
+  if (!token) { alert("请输入 GitHub Token"); return; }
+
+  const btn = event.target;
+  btn.disabled = true;
+  btn.textContent = "保存中...";
+
+  try {
+    const results = await saveToGitHub(token);
+    const resultDiv = document.getElementById("save-result");
+    resultDiv.innerHTML = results.join("<br>");
+    resultDiv.style.color = results.every(r => r.startsWith("✅")) ? "#10b981" : "#ef4444";
+    alert("保存完成！\n\n" + results.join("\n"));
+  } catch (err) {
+    alert("保存失败：" + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🚀 保存到 GitHub";
+  }
 }
 
 function renderLogin(container) {
@@ -487,10 +582,7 @@ function renderAdminTools() {
         <th style="text-align:left;padding:10px">操作</th>
       </tr>
       ${rows || '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text-secondary)">暂无工具</td></tr>'}
-    </table>
-    <div style="margin-top:20px;padding:16px;background:var(--bg);border-radius:var(--radius-sm);font-size:0.85rem;color:var(--text-secondary)">
-      💡 提示：修改后需要点击"保存到 GitHub"才能生效。
-    </div>`;
+    </table>`;
 }
 
 function showAddToolForm() {
@@ -519,7 +611,7 @@ function addTool() {
   const newId = siteData.tools.length ? Math.max(...siteData.tools.map(t => t.id)) + 1 : 1;
   siteData.tools.push({ id: newId, name, desc, icon, category, url });
   renderAdminTools();
-  alert('已添加到列表！\n请记得点击"保存到 GitHub"以永久保存。');
+  alert('✅ 已添加到列表！\n\n请填写 GitHub Token 后点击"保存到 GitHub"按钮。');
 }
 
 function deleteTool(id) {
@@ -581,7 +673,7 @@ function addScript() {
   const newId = siteData.scripts.length ? Math.max(...siteData.scripts.map(s => s.id)) + 1 : 1;
   siteData.scripts.push({ id: newId, name, desc, category, file, content });
   renderAdminScripts();
-  alert('已添加到列表！\n请记得点击"保存到 GitHub"以永久保存。');
+  alert('✅ 已添加到列表！\n\n请填写 GitHub Token 后点击"保存到 GitHub"按钮。');
 }
 
 function deleteScript(id) {
@@ -645,7 +737,7 @@ function addProject() {
   const newId = siteData.projects.length ? Math.max(...siteData.projects.map(p => p.id)) + 1 : 1;
   siteData.projects.push({ id: newId, name, desc, url, language, stars });
   renderAdminProjects();
-  alert('已添加到列表！\n请记得点击"保存到 GitHub"以永久保存。');
+  alert('✅ 已添加到列表！\n\n请填写 GitHub Token 后点击"保存到 GitHub"按钮。');
 }
 
 function deleteProject(id) {
@@ -719,7 +811,7 @@ function savePost(existingId) {
   }
   renderAdminPosts();
   document.getElementById("post-form-wrap").innerHTML = "";
-  alert('已保存到列表！\n请记得点击"保存到 GitHub"以永久保存。');
+  alert('✅ 已保存到列表！\n\n请填写 GitHub Token 后点击"保存到 GitHub"按钮。');
 }
 
 function deletePost(id) {
