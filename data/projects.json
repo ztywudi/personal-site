@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "name": "flutter-personal-accounting",
+    "desc": "个人记账APP，基于Flutter框架开发",
+    "url": "https://github.com/ztywudi/flutter-personal-accounting",
+    "stars": 0,
+    "language": "Dart"
+  },
+  {
+    "id": 2,
+    "name": "cash-flow-accounting",
+    "desc": "现金流会计系统",
+    "url": "https://github.com/ztywudi/cash-flow-accounting",
+    "stars": 0,
+    "language": "Python"
+  },
+  {
+    "id": 3,
+    "name": "inventory-management",
+    "desc": "库存管理系统",
+    "url": "https://github.com/ztywudi/inventory-management",
+    "stars": 0,
+    "language": "Python"
+  }
+]

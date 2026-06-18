@@ -1,0 +1,18 @@
+[
+  {
+    "id": 1,
+    "name": "图片批量压缩脚本",
+    "desc": "Python 脚本，批量压缩目录下图片",
+    "category": "Python",
+    "file": "scripts/image-compress.py",
+    "content": "#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n\"\"\"图片批量压缩脚本\"\"\"\n\nimport os\nfrom PIL import Image\n\ndef compress_images(directory, quality=85):\n    for filename in os.listdir(directory):\n        if filename.lower().endswith(('.png', '.jpg', '.jpeg')):\n            filepath = os.path.join(directory, filename)\n            with Image.open(filepath) as img:\n                img.save(filepath, optimize=True, quality=quality)\n                print(f'压缩完成: {filename}')\n\nif __name__ == '__main__':\n    compress_images('./images')\n"
+  },
+  {
+    "id": 2,
+    "name": "文件重命名工具",
+    "desc": "按规则批量重命名文件",
+    "category": "Python",
+    "file": "scripts/rename-files.py",
+    "content": "#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n\"\"\"文件批量重命名脚本\"\"\"\n\nimport os\n\ndef rename_files(directory, prefix='file'):\n    for i, filename in enumerate(os.listdir(directory), 1):\n        ext = os.path.splitext(filename)[1]\n        new_name = f'{prefix}_{i:03d}{ext}'\n        os.rename(\n            os.path.join(directory, filename),\n            os.path.join(directory, new_name)\n        )\n        print(f'{filename} -> {new_name}')\n\nif __name__ == '__main__':\n    rename_files('./files')\n"
+  }
+]

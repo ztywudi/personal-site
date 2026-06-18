@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "name": "JSON 格式化",
+    "desc": "在线格式化 / 压缩 JSON 数据",
+    "icon": "📋",
+    "url": "tools/json-formatter.html",
+    "category": "开发"
+  },
+  {
+    "id": 2,
+    "name": "Base64 编码",
+    "desc": "文本与 Base64 互转",
+    "icon": "🔤",
+    "url": "tools/base64.html",
+    "category": "开发"
+  },
+  {
+    "id": 3,
+    "name": "时间戳转换",
+    "desc": "Unix 时间戳 ↔ 日期",
+    "icon": "⏱",
+    "url": "tools/timestamp.html",
+    "category": "开发"
+  }
+]
