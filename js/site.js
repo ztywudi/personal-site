@@ -461,6 +461,9 @@ function renderAdmin(container) {
     return;
   }
 
+  /* 从 localStorage 读取保存的 Token */
+  const savedToken = localStorage.getItem("github-token") || "";
+
   container.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
       <h2 class="section-title" style="margin:0"><span class="icon">🔧</span> 后台管理</h2>
@@ -471,12 +474,20 @@ function renderAdmin(container) {
       <h3 style="font-size:1rem;font-weight:700;margin-bottom:12px">💾 保存到 GitHub</h3>
       <div class="form-group">
         <label>GitHub Token（需要 repo 权限）</label>
-        <input type="password" id="github-token" placeholder="ghp_xxxxxxxxxxxx" style="width:100%">
+        <input type="password" id="github-token" placeholder="ghp_xxxxxxxxxxxx" 
+               value="${esc(savedToken)}" 
+               style="width:100%">
         <small style="color:var(--text-secondary);font-size:0.8rem">
-          获取 Token：GitHub → Settings → Developer settings → Personal access tokens → Generate new token
+          获取 Token：<a href="https://github.com/settings/tokens" target="_blank">GitHub Settings → Developer settings → Personal access tokens</a>
+          <br>勾选 <code>repo</code> 权限，有效期建议选 90 天。
         </small>
       </div>
-      <button class="btn btn-primary" onclick="saveToGitHubClick()">🚀 保存到 GitHub</button>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button class="btn btn-primary" onclick="saveToGitHubClick()">🚀 保存到 GitHub</button>
+        <label style="font-size:0.85rem;color:var(--text-secondary);cursor:pointer">
+          <input type="checkbox" id="remember-token" ${savedToken ? "checked" : ""}> 记住 Token（存在浏览器本地）
+        </label>
+      </div>
       <div id="save-result" style="margin-top:12px;font-size:0.9rem"></div>
     </div>
 
@@ -499,8 +510,17 @@ function renderAdmin(container) {
 }
 
 async function saveToGitHubClick() {
-  const token = document.getElementById("github-token").value.trim();
+  const tokenInput = document.getElementById("github-token");
+  const token = tokenInput.value.trim();
   if (!token) { alert("请输入 GitHub Token"); return; }
+
+  /* 如果用户勾选了"记住 Token"，保存到 localStorage */
+  const remember = document.getElementById("remember-token");
+  if (remember && remember.checked) {
+    localStorage.setItem("github-token", token);
+  } else {
+    localStorage.removeItem("github-token");
+  }
 
   const btn = event.target;
   btn.disabled = true;
@@ -511,9 +531,13 @@ async function saveToGitHubClick() {
     const resultDiv = document.getElementById("save-result");
     resultDiv.innerHTML = results.join("<br>");
     resultDiv.style.color = results.every(r => r.startsWith("✅")) ? "#10b981" : "#ef4444";
-    alert("保存完成！\n\n" + results.join("\n"));
+    if (results.every(r => r.startsWith("✅"))) {
+      alert("✅ 保存成功！\n\nGitHub Pages 将在 1-3 分钟内自动更新。");
+    } else {
+      alert("⚠️ 部分文件保存失败：\n\n" + results.join("\n"));
+    }
   } catch (err) {
-    alert("保存失败：" + err.message);
+    alert("❌ 保存失败：" + err.message);
   } finally {
     btn.disabled = false;
     btn.textContent = "🚀 保存到 GitHub";
